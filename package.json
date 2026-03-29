@@ -1,0 +1,59 @@
+{
+  "name": "tableconvert-offline",
+  "version": "1.0.1",
+  "private": true,
+  "main": "desktop/main.js",
+  "author": "OpenAI Codex",
+  "description": "Offline table conversion studio for Windows users who need local-only data handling.",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "desktop:start": "electron .",
+    "desktop:pack": "electron-builder --dir",
+    "desktop:dist": "electron-builder --win portable",
+    "test": "node tests/core.test.js",
+    "cli": "node cli.js"
+  },
+  "build": {
+    "appId": "com.codex.vaulttableconvert",
+    "productName": "Vault Table Convert",
+    "asar": false,
+    "npmRebuild": false,
+    "files": [
+      "app.js",
+      "assets/**/*",
+      "cli.js",
+      "desktop/**/*",
+      "index.html",
+      "node_modules/**/*",
+      "ocr-data/**/*",
+      "package.json",
+      "styles.css",
+      "table-core.js"
+    ],
+    "directories": {
+      "output": "dist-electron"
+    },
+    "win": {
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        "portable"
+      ],
+      "artifactName": "Vault-Table-Convert-${version}.${ext}"
+    }
+  },
+  "dependencies": {
+    "@tesseract.js-data/chi_sim": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@xmldom/xmldom": "^0.8.11",
+    "jszip": "^3.10.1",
+    "pdfjs-dist": "^5.5.207",
+    "tesseract.js": "^7.0.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "electron": "^41.0.4",
+    "electron-builder": "^26.8.1"
+  }
+}

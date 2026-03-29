@@ -1,0 +1,9 @@
+node_modules/
+dist-electron/
+tmp-verify/
+tmp-exe-icon.png
+server.out.log
+server.err.log
+*.log
+eng.traineddata
+chi_sim.traineddata

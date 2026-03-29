@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vault Table Convert</title>
+    <link rel="icon" type="image/png" href="assets/icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="node_modules/xlsx/dist/xlsx.full.min.js"></script>
+    <script defer src="node_modules/jszip/dist/jszip.min.js"></script>
+    <script defer src="node_modules/tesseract.js/dist/tesseract.min.js"></script>
+    <script defer src="table-core.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <div class="page-grain"></div>
+    <div class="page-orb orb-a"></div>
+    <div class="page-orb orb-b"></div>
+
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Windows Offline Table Studio</p>
+        <h1>Vault Table Convert</h1>
+        <p class="subtitle">
+          在本机浏览器完成 Excel / CSV / JSON / Markdown / HTML / XML / SQL / PDF / PNG-JPG OCR
+          之间的本地转换。核心数据处理全部离线执行，不依赖外部接口。
+        </p>
+        <div class="hero-tags">
+          <span>Offline-first</span>
+          <span>Workbook aware</span>
+          <span>Structured lossless</span>
+        </div>
+      </div>
+      <aside class="hero-note">
+        <h2>使用说明</h2>
+        <ol class="usage-list">
+          <li>先在 Step 1 选择源格式，再上传文件或粘贴文本；PDF 与图片建议按内容选择合适的 OCR 模式。</li>
+          <li>表格数据可在 Step 2 和 Step 3 中改名、分页编辑、清洗去重、拆分合并单元格。</li>
+          <li>在 Step 4 预览并导出当前结果，在 Step 5 批量把多个文件统一转换成独立 Markdown。</li>
+        </ol>
+      </aside>
+    </header>
+
+    <main class="layout">
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <p class="section-kicker">Step 1</p>
+            <h2>导入源数据</h2>
+          </div>
+          <span class="chip">Drag / Paste / File</span>
+        </div>
+        <div class="field-grid two">
+          <label>
+            源格式
+            <select id="source-format"></select>
+          </label>
+          <label class="file-label">
+            <span>上传文件</span>
+            <input id="file-input" type="file" />
+          </label>
+        </div>
+        <div class="field-grid two import-options">
+          <label>
+            Excel 合并单元格
+            <select id="excel-merge-mode">
+              <option value="keep">保留合并区域，仅左上角保留值</option>
+              <option value="expand">导入时拆分并填充全部子单元格</option>
+            </select>
+          </label>
+          <label>
+            OCR 模式
+            <select id="ocr-profile">
+              <option value="accurate">高精度，适合扫描件与中英混排</option>
+              <option value="balanced">均衡速度，适合普通截图</option>
+              <option value="table">表格 / 截图，偏向规则块状内容</option>
+              <option value="sparse">散排文本，适合海报与零散布局</option>
+            </select>
+          </label>
+          <div class="inline-note import-note-wide">
+            上传 Excel 时可选择保留 merge 区域，或先拆分后进入编辑网格。PDF / 图片 OCR 则会根据上面的 OCR 模式做本地增强、二值化和多轮识别；高精度模式正确率更高，但会更慢。
+          </div>
+        </div>
+        <div class="button-row">
+          <button class="solid" id="parse-text">解析文本</button>
+          <button class="ghost" id="load-demo">加载演示数据</button>
+        </div>
+        <label>
+          粘贴区
+          <textarea
+            id="raw-input"
+            rows="10"
+            spellcheck="false"
+            placeholder="粘贴 CSV、JSON、Markdown、HTML、XML 或 SQL INSERT 文本"
+          ></textarea>
+        </label>
+        <p class="status" id="status">等待导入数据。</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <p class="section-kicker">Step 2</p>
+            <h2>工作簿与工作表</h2>
+          </div>
+          <span class="chip">Workbook</span>
+        </div>
+        <div class="meta-grid" id="meta-grid"></div>
+        <div class="field-grid two">
+          <label>
+            当前工作表
+            <select id="sheet-select"></select>
+          </label>
+          <label>
+            工作表名称
+            <input id="sheet-name" type="text" />
+          </label>
+        </div>
+        <div class="button-row compact">
+          <button class="ghost" id="add-sheet">新增工作表</button>
+          <button class="ghost" id="duplicate-sheet">复制当前工作表</button>
+          <button class="ghost danger" id="delete-sheet">删除当前工作表</button>
+        </div>
+      </section>
+
+      <section class="panel panel-wide is-collapsed" id="step3-panel">
+        <div class="panel-head">
+          <div>
+            <p class="section-kicker">Step 3</p>
+            <h2>本地编辑与清洗</h2>
+          </div>
+          <div class="panel-head-actions">
+            <span class="chip">Editable Grid</span>
+            <button
+              class="ghost panel-toggle"
+              id="step3-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-controls="step3-body"
+            >
+              展开编辑区
+            </button>
+          </div>
+        </div>
+        <div class="panel-collapsible" id="step3-body" hidden>
+          <div class="toolbar-grid">
+            <div class="button-row compact">
+              <button class="ghost" id="add-row">新增行</button>
+              <button class="ghost" id="add-column">新增列</button>
+              <button class="ghost" id="transpose">转置</button>
+              <button class="ghost" id="delete-empty">删除空行列</button>
+              <button class="ghost" id="dedupe">去重</button>
+              <button class="ghost" id="trim-cells">去首尾空白</button>
+            </div>
+            <div class="button-row compact">
+              <button class="ghost" id="upper-case">UPPERCASE</button>
+              <button class="ghost" id="lower-case">lowercase</button>
+              <button class="ghost" id="capitalize-case">Capitalize</button>
+            </div>
+          </div>
+          <div class="merge-bar">
+            <div class="merge-summary" id="merge-summary">当前工作表没有待拆分的合并单元格。</div>
+            <button class="ghost" id="split-merges" type="button">拆分合并单元格</button>
+          </div>
+          <div class="replace-bar">
+            <input id="replace-find" type="text" placeholder="查找文本" />
+            <input id="replace-with" type="text" placeholder="替换为" />
+            <button class="solid" id="replace-all">全部替换</button>
+          </div>
+          <div class="pager-bar">
+            <div class="pager-group">
+              <button class="ghost" id="page-prev">上一页</button>
+              <button class="ghost" id="page-next">下一页</button>
+            </div>
+            <div class="pager-summary" id="page-summary"></div>
+            <label class="pager-size">
+              每页行数
+              <select id="page-size">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+                <option value="200">200</option>
+              </select>
+            </label>
+          </div>
+          <div class="editor-shell">
+            <div id="table-editor"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="panel-head">
+          <div>
+            <p class="section-kicker">Step 4</p>
+            <h2>生成目标格式</h2>
+          </div>
+          <span class="chip">Real-time Preview</span>
+        </div>
+        <div class="field-grid two">
+          <label>
+            目标格式
+            <select id="target-format"></select>
+          </label>
+          <div class="inline-note" id="output-note">
+            输出预览会随着编辑实时刷新；Excel 导出显示摘要，点击下载生成 `.xlsx`。
+          </div>
+        </div>
+
+        <div class="options-grid" id="markdown-controls">
+          <label>
+            Markdown 对齐
+            <select id="markdown-align">
+              <option value="left">Left</option>
+              <option value="center">Center</option>
+              <option value="right">Right</option>
+            </select>
+          </label>
+          <label>
+            多行处理
+            <select id="markdown-multiline">
+              <option value="br">保留为 &lt;br&gt;</option>
+              <option value="escape">转义为 \n</option>
+              <option value="space">压平为单行</option>
+            </select>
+          </label>
+          <label class="checkbox">
+            <input id="markdown-pretty" type="checkbox" checked />
+            Pretty 对齐
+          </label>
+          <label class="checkbox">
+            <input id="markdown-escape" type="checkbox" checked />
+            转义 Markdown 特殊字符
+          </label>
+          <label class="checkbox">
+            <input id="markdown-lines" type="checkbox" />
+            添加行号
+          </label>
+          <label class="checkbox">
+            <input id="markdown-bold-first-column" type="checkbox" />
+            加粗首列
+          </label>
+        </div>
+
+        <div class="options-grid hidden" id="sql-controls">
+          <label>
+            SQL 表名
+            <input id="sql-table-name" type="text" value="converted_table" />
+          </label>
+        </div>
+
+        <div class="button-row">
+          <button class="solid" id="copy-output">复制输出</button>
+          <button class="ghost" id="download-output">下载文件</button>
+        </div>
+
+        <label>
+          结果预览
+          <textarea id="output-preview" rows="18" readonly spellcheck="false"></textarea>
+        </label>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="panel-head">
+          <div>
+            <p class="section-kicker">Step 5</p>
+            <h2>批量转 Markdown</h2>
+          </div>
+          <span class="chip">Batch ZIP</span>
+        </div>
+        <div class="field-grid two">
+          <label class="file-label">
+            <span>批量上传文件</span>
+            <input id="batch-file-input" type="file" multiple />
+          </label>
+          <div class="inline-note">
+            默认按当前“源格式”设置读取；若保留为 Auto Detect，则按文件后缀自动识别。每个文件单独生成同名 `.md`，最终打包为一个 `.zip` 下载。
+          </div>
+        </div>
+        <div class="button-row">
+          <button class="solid" id="batch-convert">开始批量转换</button>
+          <button class="ghost" id="batch-download" disabled>下载 Markdown ZIP</button>
+          <button class="ghost" id="batch-clear">清空批次</button>
+        </div>
+        <div class="batch-summary" id="batch-summary">等待选择多个文件。</div>
+        <div class="batch-results" id="batch-results"></div>
+      </section>
+    </main>
+  </body>
+</html>
